@@ -1,0 +1,304 @@
+================================================================================
+DETAILED EXPLANATION: PNVTGANVTVTGARRMDKGEIQNCSFNVTSNIRDKVQKEYALFYKWDLVPIEDNSTKYRLTSCNTSVIRQACPKVSFEPIPIHYCAPAGFAILKCNNNTFNGSGPCTNVSTVQCTHGIKPVVSTQLLLNGSLAE MUTATION RATIO CALCULATION FOR SITE PAIR 474-476
+================================================================================
+
+This document explains how the code analyzes a PAIR of sites (474 and 476)
+together in the combo-IDMT.py script. This is different from single-site
+analysis because it tracks mutations in BOTH sites simultaneously.
+
+================================================================================
+OVERVIEW
+================================================================================
+
+Instead of analyzing sites individually, the combo analysis:
+1. Tracks amino acid PAIRS (AA474, AA476) instead of single amino acids
+2. Checks if the mode PAIR matches the reference PAIR
+3. Counts mutations where the PAIR changes from parent to child
+4. Detects reversals when a PAIR was seen earlier in the lineage
+5. Calculates frequencies for each possible pair combination
+
+Example pairs: (D, R), (N, G), (E, H), etc.
+
+================================================================================
+STEP-BY-STEP PROCESS FOR SITE PAIR 474-476
+================================================================================
+
+STEP 1: Reference Sequence Check
+----------------------------------
+- Site 474 (index 473): Reference amino acid = D (Aspartic Acid)
+- Site 476 (index 475): Reference amino acid = R (Arginine)
+- Reference PAIR: (D, R)
+- This is the "expected" pair from the consensus sequence
+
+STEP 2: Collect All Amino Acid Pairs
+--------------------------------------
+- The code extracts the amino acid pair (AA474, AA476) from ALL sequences
+- Example for Group_0_241:
+  * Total sequences: 242
+  * Each sequence contributes one pair: (AA at 474, AA at 476)
+  * Distribution might look like:
+    - (D, R): 150 sequences
+    - (N, G): 60 sequences
+    - (D, G): 20 sequences
+    - (E, H): 3 sequences
+    - (D, R): 9 sequences (different from reference D-R context)
+
+STEP 3: Find Mode (Most Common) Pair
+--------------------------------------
+- Mode = Most frequently occurring amino acid PAIR
+- Example: (D, R) might appear 150 times
+- This represents the "consensus" pair in the dataset
+
+STEP 4: Mode Pair vs Reference Pair Check
+------------------------------------------
+- Compare mode pair with reference pair
+- Mode: (D, R)
+- Reference: (D, R)
+
+- Result: 
+- If they match → Pair is ANALYZED
+- If they don't match → Pair is SKIPPED (all combinations marked as '-')
+
+Why skip if mode ≠ reference?
+- Ensures we only analyze pairs where the dataset consensus matches
+  the reference, indicating both sites are stable/consistent together
+
+STEP 5: Root Pair
+------------------
+- Get the amino acid pair at sites 474 and 476 for root sequence (CON_B)
+- Root pair: (D, R)
+- This is the starting point for tree traversal
+- All mutations are measured relative to this root pair
+
+STEP 6: Count Nodes in Tree
+-----------------------------
+- Total nodes: 482 (includes root, internal nodes, and leaves)
+- Leaf nodes (sequences): 242
+- Intermediate nodes (internal branches): 239
+- Formula: Intermediate Nodes = Total Nodes - Leaf Nodes - 1 (root)
+- These intermediate nodes are used to normalize frequencies
+
+STEP 7: Initialize Counters
+-----------------------------
+- Independent mutations counter: starts at 0
+- Reversals counter: starts at 0
+- Per-pair counters: initialized for all 400 possible pairs
+  (20 amino acids × 20 amino acids = 400 combinations)
+  Examples: (A-A), (A-C), (A-D), ..., (Y-Y)
+
+STEP 8: Tree Traversal
+-----------------------
+The code traverses the phylogenetic tree from root (CON_B) to all nodes:
+
+For each node:
+  1. Get amino acid PAIR (AA474, AA476) for that node
+  2. Compare PAIR with parent's PAIR
+  3. If pair is different → Independent mutation
+  4. If pair is different AND seen earlier in lineage → Reversal
+  5. Update lineage stack (history of pairs from root to current)
+  6. Continue to children
+
+Example:
+  - Root (CON_B): (D, R)
+  - Node EU131809: (N, G) (parent has (D, R)) → Independent mutation to (N, G)
+  - Node HM215365: (D, R) (same as parent) → No mutation
+  - Node ABC123: (D, R) after having (N, G) earlier → Reversal to (D, R)
+
+Lineage Stack:
+  - Tracks the history of PAIRS from root to current node
+  - Example: [(D, R)] → [(D, R), (D, R)] → [(D, R), (D, R), (N, G)] → 
+             [(D, R), (D, R), (N, G), (D, R)]
+  - Used to detect reversals (returning to a previously seen pair)
+
+STEP 9: Full Tree Traversal Results
+-------------------------------------
+After traversing all nodes:
+- Total nodes traversed: 481
+- Independent mutations found: (varies, e.g., 68)
+- Reversals found: (varies, e.g., 5)
+
+Per-pair breakdown (example):
+  - (N, G): 50 independent mutations
+  - (D, G): 15 independent mutations
+  - (E, H): 3 independent mutations
+  - (D, R): 2 reversals (returned to root pair)
+  - All other pairs: 0 mutations
+
+STEP 10: Calculate Frequencies
+-------------------------------
+Formula: Frequency = Count / Intermediate Nodes
+
+For each pair (AA1, AA2):
+  - Independent mutation frequency = (count of mutations to that pair) / 239
+  - Reversal frequency = (count of reversals to that pair) / 239
+
+Example calculations for Site Pair 474-476:
+  - (N, G): 50 mutations / 239 nodes = 0.209205 (20.9%)
+  - (D, G): 15 mutations / 239 nodes = 0.062762 (6.3%)
+  - (E, H): 3 mutations / 239 nodes = 0.012552 (1.3%)
+  - (D, R): 2 reversals / 239 nodes = 0.008368 (0.8%)
+  - All other pairs: 0 mutations / 239 nodes = 0.000000 (0.0%)
+
+Interpretation:
+  - Frequency of 0.209205 for (N, G) means: on average, 20.9% of intermediate
+    nodes show an independent mutation to the pair (N, G) at sites 474-476
+  - This represents the proportion of branches where BOTH sites mutate together
+    to this specific combination
+
+STEP 11: Store Results
+-----------------------
+For each possible pair (AA1, AA2), the code stores:
+  - Independent mutation frequency
+  - Reversal frequency
+
+These are saved to Excel with:
+  - Site: "474-476"
+  - 474 Amino Acid: First amino acid (A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y)
+  - 476 Amino Acid: Second amino acid (A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y)
+  - Frequency values for each file/group
+  - Mean frequency across all files
+  - Geometric mean frequency across all files
+
+================================================================================
+KEY DIFFERENCES FROM SINGLE-SITE ANALYSIS
+================================================================================
+
+1. TRACKING PAIRS INSTEAD OF SINGLE AMINO ACIDS
+   - Single-site: Tracks D, N, E, G, Y individually
+   - Pair analysis: Tracks (D, R), (N, G), (E, H) as units
+
+2. MUTATION DETECTION
+   - Single-site: Mutation when AA474 changes (e.g., D → N)
+   - Pair analysis: Mutation when PAIR changes (e.g., (D, R) → (N, G))
+   - A mutation occurs if EITHER site changes OR BOTH change
+
+3. REVERSAL DETECTION
+   - Single-site: Reversal when returning to a single AA seen earlier
+   - Pair analysis: Reversal when returning to a PAIR seen earlier
+   - Example: (D, R) → (N, G) → (D, R) is a reversal
+
+4. OUTPUT FORMAT
+   - Single-site: One column "Amino Acid"
+   - Pair analysis: Two columns "474 Amino Acid" and "476 Amino Acid"
+   - Single-site: 20 rows (one per amino acid)
+   - Pair analysis: 400 rows (one per pair combination)
+
+5. STATISTICAL SIGNIFICANCE
+   - Pair analysis captures COVARIATION between sites
+   - Can detect if mutations at site 474 and 476 are correlated
+   - Reveals if certain combinations are preferred or avoided
+
+================================================================================
+KEY CONCEPTS
+================================================================================
+
+INDEPENDENT MUTATION (PAIR):
+  - A change from parent's pair to a different pair
+  - Example: Parent has (D, R), child has (N, G) → Independent mutation
+  - Can occur if:
+    * Only site 474 changes: (D, R) → (N, R)
+    * Only site 476 changes: (D, R) → (D, G)
+    * Both sites change: (D, R) → (N, G)
+
+REVERSAL (PAIR):
+  - An independent mutation that returns to a pair seen earlier
+    in the lineage (ancestral history)
+  - Example: Root has (D, R) → changes to (N, G) → changes back to (D, R)
+  - The second change (N, G) → (D, R) is a reversal because (D, R) was
+    in the lineage (it was the root pair)
+
+LINEAGE STACK (PAIRS):
+  - A list tracking the history of PAIRS from root to current node
+  - Used to detect reversals
+  - Example: [(D, R), (D, R), (N, G), (D, R), (N, G)] means:
+    * Root: (D, R)
+    * Next node: (D, R) (no change)
+    * Next node: (N, G) (mutation)
+    * Next node: (D, R) (reversal - (D, R) was seen before)
+    * Current: (N, G) (mutation)
+
+INTERMEDIATE NODES:
+  - Internal nodes in the tree (not root, not leaves)
+  - Represent evolutionary branches/divergence points
+  - Used as denominator for frequency calculation
+  - Normalizes the mutation count by tree structure
+
+COVARIATION:
+  - The tendency of two sites to mutate together
+  - If (N, G) appears frequently, it suggests sites 474 and 476 may be
+    functionally or structurally linked
+  - Can indicate:
+    * Structural constraints (e.g., both in same protein domain)
+    * Functional coupling (e.g., both affect binding site)
+    * Evolutionary pressure (e.g., certain combinations are selected)
+
+================================================================================
+OUTPUT FORMAT
+================================================================================
+
+The Excel output contains:
+  - Site: "474-476"
+  - 474 Amino Acid: A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y
+  - 476 Amino Acid: A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y
+  - Group_0_241: frequency value (or '-' if skipped)
+  - Group_1_226: frequency value (or '-' if skipped)
+  - ... (one column per group file)
+  - Mean: average frequency across all groups
+  - Geometric Mean: geometric mean frequency across all groups
+
+Example rows:
+  Row 1:
+    Site: 474-476
+    474 Amino Acid: D
+    476 Amino Acid: R
+    Group_0_241: 0.000000 (no mutations from root pair)
+    ...
+    Mean: (average across all groups)
+
+  Row 2:
+    Site: 474-476
+    474 Amino Acid: N
+    476 Amino Acid: G
+    Group_0_241: 0.209205
+    ...
+    Mean: (average across all groups)
+
+Note: There will be 400 rows total (20 × 20 amino acid combinations)
+
+================================================================================
+WHY PAIR ANALYSIS IS USEFUL
+================================================================================
+
+1. DETECTS COVARIATION
+   - Reveals if mutations at two sites are correlated
+   - Can identify functionally linked positions
+
+2. CAPTURES COMPLEX MUTATIONS
+   - Some mutations may only be meaningful when both sites change together
+   - Single-site analysis might miss these patterns
+
+3. EVOLUTIONARY INSIGHTS
+   - Shows which amino acid combinations are evolutionarily preferred
+   - Can reveal structural or functional constraints
+
+4. MORE COMPREHENSIVE
+   - Provides a complete picture of mutation patterns
+   - Can identify rare but important combinations
+
+================================================================================
+SUMMARY
+================================================================================
+
+For Site Pair 474-476:
+1. Mode pair matches reference pair → Pair is analyzed
+2. Root pair: (D, R)
+3. Tree traversal finds mutations where the PAIR changes
+4. Frequencies calculated for each possible pair combination (400 total)
+5. Results stored with both amino acids as separate columns
+6. Excel output: Combo_IDMT_474_476.xlsx
+
+This analysis provides insights into how sites 474 and 476 evolve together,
+revealing patterns that single-site analysis cannot detect.
+
+================================================================================
+

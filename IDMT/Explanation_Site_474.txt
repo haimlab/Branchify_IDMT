@@ -1,0 +1,222 @@
+================================================================================
+DETAILED EXPLANATION: MUTATION RATIO CALCULATION FOR SITE 474
+================================================================================
+
+This document explains how the code analyzes a single site (Site 474) in the
+mutation ratio calculation script.
+
+================================================================================
+OVERVIEW
+================================================================================
+
+The code analyzes phylogenetic trees to calculate mutation frequencies at each
+amino acid position. For Site 474, it:
+1. Checks if the site is analyzable
+2. Traverses the phylogenetic tree from root to all nodes
+3. Counts independent mutations and reversals per amino acid
+4. Calculates frequencies normalized by intermediate nodes
+5. Stores results for Excel export
+
+================================================================================
+STEP-BY-STEP PROCESS FOR SITE 474
+================================================================================
+
+STEP 1: Reference Sequence Check
+---------------------------------
+- Site 474 (Python index 473, since indexing starts at 0)
+- Reference amino acid at site 474: D (Aspartic Acid)
+- This is the "expected" amino acid from the consensus sequence
+
+STEP 2: Collect All Amino Acids at Site 474
+--------------------------------------------
+- The code extracts the amino acid at position 474 from ALL sequences
+- Example results for Group_0_241:
+  * Total sequences: 242
+  * Distribution:
+    - D (Aspartic Acid): 174 sequences (71.9%)
+    - N (Asparagine): 63 sequences (26.0%)
+    - E (Glutamic Acid): 3 sequences (1.2%)
+    - G (Glycine): 1 sequence (0.4%)
+    - Y (Tyrosine): 1 sequence (0.4%)
+
+STEP 3: Find Mode (Most Common) Amino Acid
+-------------------------------------------
+- Mode = Most frequently occurring amino acid
+- For Site 474: D (appears 174 times)
+- This represents the "consensus" amino acid in the dataset
+
+STEP 4: Mode vs Reference Check
+--------------------------------
+- Compare mode amino acid with reference amino acid
+- Mode: D
+- Reference: D
+- Result: ✅ MATCH
+- If they match → Site is ANALYZED
+- If they don't match → Site is SKIPPED (marked as '-' in output)
+
+Why skip if mode ≠ reference?
+- This ensures we only analyze sites where the dataset consensus
+  matches the reference, indicating the site is stable/consistent
+
+STEP 5: Root Amino Acid
+------------------------
+- Get the amino acid at site 474 for the root sequence (CON_B)
+- Root AA at site 474: D
+- This is the starting point for tree traversal
+- All mutations are measured relative to this root value
+
+STEP 6: Count Nodes in Tree
+----------------------------
+- Total nodes: 482 (includes root, internal nodes, and leaves)
+- Leaf nodes (sequences): 242
+- Intermediate nodes (internal branches): 239
+- Formula: Intermediate Nodes = Total Nodes - Leaf Nodes - 1 (root)
+- These intermediate nodes are used to normalize frequencies
+
+STEP 7: Initialize Counters
+----------------------------
+- Independent mutations counter: starts at 0
+- Reversals counter: starts at 0
+- Per-amino-acid counters: initialized for all 20 amino acids
+  (A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y)
+
+STEP 8: Tree Traversal
+-----------------------
+The code traverses the phylogenetic tree from root (CON_B) to all nodes:
+
+For each node:
+  1. Get amino acid at site 474 for that node
+  2. Compare with parent's amino acid
+  3. If different → Independent mutation
+  4. If different AND seen earlier in lineage → Reversal
+  5. Update lineage stack (history of amino acids from root to current)
+  6. Continue to children
+
+Example:
+  - Root (CON_B): D
+  - Node EU131809: N (parent has D) → Independent mutation to N
+  - Node HM215365: D (same as parent) → No mutation
+
+Lineage Stack:
+  - Tracks the history of amino acids from root to current node
+  - Example: [D] → [D, D] → [D, D, N] → [D, D, N, D]
+  - Used to detect reversals (returning to a previously seen amino acid)
+
+STEP 9: Full Tree Traversal Results
+------------------------------------
+After traversing all nodes:
+- Total nodes traversed: 481
+- Independent mutations found: 68
+- Reversals found: 0
+
+Per-amino-acid breakdown:
+  - N (Asparagine): 63 independent mutations
+  - E (Glutamic Acid): 3 independent mutations
+  - G (Glycine): 1 independent mutation
+  - Y (Tyrosine): 1 independent mutation
+  - All other amino acids: 0 mutations
+
+STEP 10: Calculate Frequencies
+-------------------------------
+Formula: Frequency = Count / Intermediate Nodes
+
+For each amino acid:
+  - Independent mutation frequency = (count of mutations to that AA) / 239
+  - Reversal frequency = (count of reversals to that AA) / 239
+
+Example calculations for Site 474:
+  - N: 63 mutations / 239 nodes = 0.263598 (26.4%)
+  - E: 3 mutations / 239 nodes = 0.012552 (1.3%)
+  - G: 1 mutation / 239 nodes = 0.004184 (0.4%)
+  - Y: 1 mutation / 239 nodes = 0.004184 (0.4%)
+  - All others: 0 mutations / 239 nodes = 0.000000 (0.0%)
+
+Interpretation:
+  - Frequency of 0.263598 for N means: on average, 26.4% of intermediate
+    nodes show an independent mutation to N at site 474
+  - This is normalized by the number of branches, so it represents the
+    proportion of branches that show that specific mutation
+
+STEP 11: Store Results
+-----------------------
+For each amino acid, the code stores:
+  - Independent mutation frequency
+  - Reversal frequency
+
+These are saved to Excel with:
+  - Site number: 474
+  - Amino acid: (each of 20 amino acids)
+  - Frequency values for each file/group
+  - Mean frequency across all files
+  - Geometric mean frequency across all files
+
+================================================================================
+KEY CONCEPTS
+================================================================================
+
+INDEPENDENT MUTATION:
+  - A change from parent's amino acid to a different amino acid
+  - Example: Parent has D, child has N → Independent mutation to N
+  - Counted once per mutation event
+
+REVERSAL:
+  - An independent mutation that returns to an amino acid seen earlier
+    in the lineage (ancestral history)
+  - Example: Root has D → changes to N → changes back to D
+  - The second change (N→D) is a reversal because D was in the lineage
+  - For Site 474: No reversals were found (all mutations were "forward")
+
+LINEAGE STACK:
+  - A list tracking the history of amino acids from root to current node
+  - Used to detect reversals
+  - Example: [D, D, N, D, N] means:
+    * Root: D
+    * Next node: D (no change)
+    * Next node: N (mutation)
+    * Next node: D (reversal - D was seen before)
+    * Current: N (mutation)
+
+INTERMEDIATE NODES:
+  - Internal nodes in the tree (not root, not leaves)
+  - Represent evolutionary branches/divergence points
+  - Used as denominator for frequency calculation
+  - Normalizes the mutation count by tree structure
+
+================================================================================
+OUTPUT FORMAT
+================================================================================
+
+The Excel output contains:
+  - Site: 474
+  - Amino Acid: A, C, D, E, F, G, H, I, K, L, M, N, P, Q, R, S, T, V, W, Y
+  - Group_0_241: frequency value (or '-' if skipped)
+  - Group_1_226: frequency value (or '-' if skipped)
+  - ... (one column per group file)
+  - Mean: average frequency across all groups
+  - Geometric Mean: geometric mean frequency across all groups
+
+For Site 474, example row:
+  Site: 474
+  Amino Acid: N
+  Group_0_241: 0.263598
+  Group_1_226: (value from that group)
+  ...
+  Mean: (average across all groups)
+  Geometric Mean: (geometric mean across all groups)
+
+================================================================================
+SUMMARY
+================================================================================
+
+For Site 474:
+1. ✅ Mode (D) matches reference (D) → Site is analyzed
+2. Root amino acid: D
+3. Tree traversal finds 68 independent mutations
+4. Most common mutation: D → N (63 occurrences)
+5. Frequencies calculated per amino acid type
+6. Results stored for Excel export
+
+This process repeats for all 856 sites across all tree/sequence file pairs.
+
+================================================================================
+
